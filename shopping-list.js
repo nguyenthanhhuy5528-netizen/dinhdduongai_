@@ -8,7 +8,10 @@
     const status = $('shopping-status');
     const categoryLabels = {
         vegetables: 'Rau củ',
-        meat: 'Thịt cá',
+        fruit: 'Trái cây',
+        grains: 'Ngũ cốc - tinh bột',
+        'plant-protein': 'Đạm (đậu, trứng)',
+        meat: 'Đạm (thịt, cá)',
         dairy: 'Sữa',
         seasoning: 'Gia vị',
         other: 'Khác'
@@ -152,22 +155,20 @@
             showStatus('Số lượng cần lớn hơn 0 và không vượt quá 10.000.', 'error');
             return;
         }
-        if (unit.length > 20) {
-            showStatus('Đơn vị không được dài quá 20 ký tự.', 'error');
+        if (!unit || unit.length > 20) {
+            showStatus('Hãy nhập đơn vị từ 1 đến 20 ký tự (g, kg, ml, l, quả, gói, hộp, muỗng...).', 'error');
             return;
         }
-        const nextItems = [...items, {
-            id: NutritionStore.makeId(),
-            name,
-            quantity,
-            unit,
-            category: Object.prototype.hasOwnProperty.call(categoryLabels, category) ? category : 'other',
-            purchased: false
-        }];
         try {
-            save(nextItems);
+            items = NutritionStore.addShoppingIngredients([{
+                name,
+                quantity,
+                unit,
+                category: Object.prototype.hasOwnProperty.call(categoryLabels, category) ? category : 'other'
+            }]);
+            render();
             form.reset();
-            showStatus('Đã thêm nguyên liệu.', 'success');
+            showStatus('Đã thêm nguyên liệu; số lượng được cộng dồn nếu tên và đơn vị đã có.', 'success');
         } catch (error) {
             showStatus(error.message, 'error');
         }

@@ -9,6 +9,7 @@
     const chartEmpty = $('health-chart-empty');
     const formError = $('health-form-error');
     let records = [];
+    let profile = null;
     let editingDate = '';
     let storageReady = true;
 
@@ -26,8 +27,37 @@
     }
 
     function bmiFor(record) {
-        if (record.weightKg === null || record.heightCm === null) return null;
-        return record.weightKg / ((record.heightCm / 100) ** 2);
+        const age = Number.isInteger(record.age) ? record.age : profile && profile.age;
+        const height = Number.isFinite(record.heightCm) ? record.heightCm : profile && profile.heightCm;
+        if (age === null || age === undefined || age < 18 || record.weightKg === null || !height) return null;
+        return record.weightKg / ((height / 100) ** 2);
+    }
+
+    function selectedActivity() {
+        const selected = document.querySelector('input[name="health-activity"]:checked');
+        return selected ? selected.value : '';
+    }
+
+    function updateActivityInputs() {
+        const hasActivity = Boolean(selectedActivity());
+        $('health-minutes').disabled = !hasActivity;
+        $('health-minutes').required = hasActivity;
+        if (!hasActivity) $('health-minutes').value = '';
+    }
+
+    function renderProfileSummary() {
+        const summary = $('health-profile-summary');
+        summary.replaceChildren();
+        if (!profile) {
+            summary.append('Chưa có hồ sơ chiều cao. ');
+            const link = document.createElement('a');
+            link.href = '/';
+            link.textContent = 'Nhập hồ sơ trước';
+            link.className = 'font-bold text-emerald-700 underline';
+            summary.appendChild(link);
+            return;
+        }
+        summary.textContent = `Chiều cao lấy từ hồ sơ: ${profile.heightCm} cm · Tuổi: ${profile.age}.`;
     }
 
     function optionalNumber(id, label, min, max, integer) {
@@ -85,10 +115,11 @@
             const details = document.createElement('p');
             details.className = 'mt-2 text-sm leading-6 text-slate-600';
             const bmi = bmiFor(record);
+            const age = Number.isInteger(record.age) ? record.age : profile && profile.age;
             const lines = [
                 `Cân nặng: ${formatValue(record.weightKg, 'kg')}`,
-                `Chiều cao: ${formatValue(record.heightCm, 'cm')}`,
-                `BMI tham khảo: ${bmi === null ? 'Chưa đủ dữ liệu' : bmi.toFixed(1)}`,
+                `Chiều cao từ hồ sơ: ${formatValue(record.heightCm, 'cm')}`,
+                `BMI tham khảo: ${age !== null && age < 18 ? 'Không phân loại dưới 18 tuổi' : bmi === null ? 'Thiếu hồ sơ hoặc dữ liệu' : bmi.toFixed(1)}`,
                 `Nước: ${formatValue(record.waterLiters, 'lít')}`,
                 `Ngủ: ${formatValue(record.sleepHours, 'giờ')}`,
                 `Vận động: ${record.activity ? `${record.activity} · ${formatValue(record.activityMinutes, 'phút')}` : 'Chưa ghi'}`,
@@ -137,17 +168,25 @@
 
     function updateBmiPreview() {
         const weight = Number($('health-weight').value);
-        const height = Number($('health-height').value);
         const preview = $('health-bmi-preview');
-        if (!(weight > 0) || !(height > 0)) {
-            preview.textContent = 'Nhập cân nặng và chiều cao để tính BMI tham khảo.';
+        if (!profile) {
+            preview.textContent = 'Chưa có hồ sơ chiều cao. Hãy nhập hồ sơ trước để tính BMI tham khảo.';
             return;
         }
-        if (weight < 2 || weight > 400 || height < 50 || height > 250) {
-            preview.textContent = 'Hãy nhập cân nặng 2–400 kg và chiều cao 50–250 cm để tính BMI.';
+        if (profile.age < 18) {
+            preview.textContent = 'Người dưới 18 tuổi không được phân loại BMI bằng công cụ này; hãy tham khảo bác sĩ hoặc chuyên gia dinh dưỡng nhi.';
             return;
         }
-        const bmi = weight / ((height / 100) ** 2);
+        if (!(weight > 0)) {
+            preview.textContent = 'Nhập cân nặng hợp lệ; chiều cao sẽ lấy từ hồ sơ để tính BMI tham khảo.';
+            return;
+        }
+        if (!Number.isFinite(weight) || weight < 2 || weight > 400
+            || !Number.isFinite(profile.heightCm) || profile.heightCm < 50 || profile.heightCm > 250) {
+            preview.textContent = 'Hãy nhập cân nặng 2–400 kg và kiểm tra chiều cao trong hồ sơ (50–250 cm).';
+            return;
+        }
+        const bmi = weight / ((profile.heightCm / 100) ** 2);
         preview.textContent = Number.isFinite(bmi) ? `BMI tham khảo: ${bmi.toFixed(1)} · Không dùng để chẩn đoán bệnh.` : 'Không thể tính BMI với dữ liệu này.';
     }
 
@@ -157,6 +196,7 @@
         editingDate = '';
         formError.textContent = '';
         $('health-cancel-edit').hidden = true;
+        updateActivityInputs();
         updateBmiPreview();
     }
 
@@ -164,11 +204,13 @@
         editingDate = record.date;
         $('health-date').value = record.date;
         $('health-weight').value = record.weightKg ?? '';
-        $('health-height').value = record.heightCm ?? '';
         $('health-water').value = record.waterLiters ?? '';
         $('health-sleep').value = record.sleepHours ?? '';
-        $('health-activity').value = record.activity || '';
+        const activityOption = [...document.querySelectorAll('input[name="health-activity"]')]
+            .find(option => option.value === (record.activity || ''));
+        if (activityOption) activityOption.checked = true;
         $('health-minutes').value = record.activityMinutes ?? '';
+        updateActivityInputs();
         $('health-notes').value = record.notes || '';
         $('health-cancel-edit').hidden = false;
         formError.textContent = '';
@@ -190,9 +232,9 @@
         }
     }
 
-    for (const id of ['health-weight', 'health-height']) {
-        $(id).addEventListener('input', updateBmiPreview);
-    }
+    $('health-weight').addEventListener('input', updateBmiPreview);
+    document.querySelectorAll('input[name="health-activity"]').forEach(radio =>
+        radio.addEventListener('change', updateActivityInputs));
 
     form.addEventListener('submit', event => {
         event.preventDefault();
@@ -208,17 +250,22 @@
                 throw new Error('Hãy chọn ngày hợp lệ.');
             }
             const weightKg = optionalNumber('health-weight', 'Cân nặng', 2, 400, false);
-            const heightCm = optionalNumber('health-height', 'Chiều cao', 50, 250, false);
             const waterLiters = optionalNumber('health-water', 'Lượng nước', 0, 15, false);
             const sleepHours = optionalNumber('health-sleep', 'Thời lượng ngủ', 0, 24, false);
-            const activityMinutes = optionalNumber('health-minutes', 'Số phút vận động', 0, 1440, true);
-            const activity = $('health-activity').value;
-            if (activityMinutes > 0 && !activity) throw new Error('Hãy chọn hoạt động tương ứng với số phút vận động.');
+            const activity = selectedActivity();
+            const activityMinutes = activity
+                ? optionalNumber('health-minutes', 'Số phút vận động', 1, 600, true)
+                : null;
+            if (activity && activityMinutes === null) throw new Error('Khi chọn hoạt động, hãy nhập số phút từ 1 đến 600.');
+            if (!activity && $('health-minutes').value.trim()) {
+                throw new Error('Chọn một loại hoạt động trước khi nhập số phút.');
+            }
 
             const record = {
                 date,
+                age: profile ? profile.age : null,
                 weightKg,
-                heightCm,
+                heightCm: profile ? profile.heightCm : null,
                 waterLiters,
                 sleepHours,
                 activity,
@@ -227,6 +274,8 @@
             };
             const index = records.findIndex(item => item.date === date);
             const nextRecords = [...records];
+            if (index >= 0 && editingDate !== date
+                && !window.confirm(`Đã có bản ghi ngày ${date}. Ghi đè bản ghi hiện tại?`)) return;
             if (index >= 0) nextRecords[index] = record;
             else nextRecords.push(record);
             NutritionStore.writeHealthRecords(nextRecords);
@@ -240,7 +289,26 @@
     });
 
     $('health-cancel-edit').addEventListener('click', clearForm);
+    $('health-clear-all').addEventListener('click', () => {
+        if (!records.length || !window.confirm('Xóa toàn bộ lịch sử sức khỏe đã lưu trên trình duyệt này?')) return;
+        try {
+            NutritionStore.writeHealthRecords([]);
+            records = [];
+            clearForm();
+            renderHistory();
+            showStatus('Đã xóa toàn bộ lịch sử.', 'success');
+        } catch (error) {
+            showStatus(error.message, 'error');
+        }
+    });
     $('health-date').value = localDateString(new Date());
+    try {
+        profile = NutritionStore.readProfile();
+    } catch (error) {
+        showStatus(error.message, 'error');
+    }
+    renderProfileSummary();
+    updateActivityInputs();
     refreshRecords();
     updateBmiPreview();
 }());

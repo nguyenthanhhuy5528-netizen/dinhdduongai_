@@ -1,14 +1,8 @@
 (function () {
     'use strict';
 
-    const maxHistoryMessages = 4;
     const timeoutMs = 30000;
-    let lichSu = [];
-
-    async function hoiTroLy(cauHoi, history) {
-        const response = await request(cauHoi, { history });
-        return response.answer;
-    }
+    const conversationKey = 'nutrition-chat-session-v1';
 
     function decodeAnswer(raw, contentType) {
         const text = raw.trim();
@@ -85,7 +79,7 @@
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 body: JSON.stringify({
                     query: query.trim(),
-                    history: options && Array.isArray(options.history) ? options.history : []
+                    profile: options && options.profile ? options.profile : null
                 }),
                 signal: controller.signal
             });
@@ -100,7 +94,7 @@
                     throw new Error(errorMessage || 'API đang giới hạn yêu cầu. Vui lòng thử lại sau.');
                 }
                 if (response.status >= 500) {
-                    throw new Error(errorMessage || 'Dịch vụ AI đang gặp sự cố. Vui lòng thử lại sau.');
+                    throw new Error(errorMessage || 'Máy chủ trợ lý đang gặp sự cố. Vui lòng thử lại sau.');
                 }
                 throw new Error(errorMessage || `Yêu cầu bị từ chối (HTTP ${response.status}).`);
             }
@@ -108,7 +102,7 @@
         } catch (error) {
             if (error.name === 'AbortError') throw new Error('Hết thời gian chờ phản hồi từ trợ lý.');
             if (error instanceof TypeError) {
-                throw new Error('Không thể kết nối đến máy chủ AI. Hãy kiểm tra kết nối hoặc thử lại sau.');
+                throw new Error('Không thể kết nối đến máy chủ trợ lý. Hãy kiểm tra kết nối hoặc thử lại sau.');
             }
             throw error;
         } finally {
@@ -130,12 +124,50 @@
         return message;
     }
 
+    function saveConversation() {
+        const messages = document.getElementById('nutrition-chat-messages');
+        if (!messages) return;
+        const conversation = [...messages.children]
+            .filter(message => !message.classList.contains('nutrition-chat-widget__loading'))
+            .slice(-24)
+            .map(message => {
+                const clean = message.cloneNode(true);
+                clean.querySelectorAll('button').forEach(button => button.remove());
+                return {
+                    text: clean.textContent,
+                    sender: message.classList.contains('nutrition-chat-widget__message--user') ? 'user' : 'assistant',
+                    error: message.classList.contains('nutrition-chat-widget__message--error')
+                };
+            });
+        try {
+            sessionStorage.setItem(conversationKey, JSON.stringify(conversation));
+        } catch (_) {}
+    }
+
+    function restoreConversation(messages) {
+        try {
+            const stored = sessionStorage.getItem(conversationKey);
+            if (!stored) return false;
+            const conversation = JSON.parse(stored);
+            if (!Array.isArray(conversation) || conversation.length > 24
+                || conversation.some(item => !item || typeof item.text !== 'string'
+                    || item.text.length > 2000 || !['user', 'assistant'].includes(item.sender))) {
+                sessionStorage.removeItem(conversationKey);
+                return false;
+            }
+            conversation.forEach(item => addMessage(item.text, item.sender, item.error === true));
+            return conversation.length > 0;
+        } catch (_) {
+            return false;
+        }
+    }
+
     window.resetNutritionChat = function () {
-        lichSu = [];
         const messages = document.getElementById('nutrition-chat-messages');
         if (messages) {
             messages.replaceChildren();
             addMessage('Xin chào! Bạn muốn hỏi gì về dinh dưỡng hôm nay?', 'assistant', false);
+            saveConversation();
         }
     };
 
@@ -144,7 +176,17 @@
         if (!form) return;
         const input = document.getElementById('nutrition-chat-input');
         const sendButton = document.getElementById('nutrition-chat-send');
+        const consent = document.getElementById('nutrition-chat-profile-consent');
         let busy = false;
+        const messages = document.getElementById('nutrition-chat-messages');
+        if (messages && !messages.children.length) {
+            if (!restoreConversation(messages)) {
+                addMessage('Xin chào! Bạn muốn hỏi gì về dinh dưỡng hôm nay?', 'assistant', false);
+                saveConversation();
+            }
+        }
+
+        if (consent) consent.checked = false;
 
         input.addEventListener('keydown', event => {
             if (event.key !== 'Enter' || event.shiftKey) return;
@@ -158,7 +200,6 @@
             const message = input.value.trim();
             if (!message || busy) return;
 
-            input.value = '';
             busy = true;
             input.disabled = true;
             sendButton.disabled = true;
@@ -167,22 +208,32 @@
             reply.classList.add('nutrition-chat-widget__loading');
 
             try {
-                const query = typeof window.buildNutritionChatPrompt === 'function'
-                    ? window.buildNutritionChatPrompt(message)
-                    : message;
-                const conciseQuery = `Hãy trả lời ngắn gọn, đi thẳng vào trọng tâm (khoảng 3–5 câu, trừ khi câu hỏi cần giải thích kỹ).\n\n${query}`;
-                const answer = await hoiTroLy(conciseQuery, lichSu.slice(-maxHistoryMessages));
-                lichSu.push(
-                    { role: 'user', content: message },
-                    { role: 'assistant', content: answer }
-                );
-                lichSu = lichSu.slice(-maxHistoryMessages);
+                const profile = consent && consent.checked
+                    ? (typeof window.getNutritionChatContext === 'function'
+                        ? window.getNutritionChatContext()
+                        : window.NutritionStore && window.NutritionStore.readProfile())
+                    : null;
+                const response = await request(message, { profile });
+                const answer = response.answer;
                 reply.textContent = answer;
                 reply.classList.remove('nutrition-chat-widget__loading');
+                input.value = '';
+                saveConversation();
             } catch (error) {
                 reply.textContent = error.message;
                 reply.classList.remove('nutrition-chat-widget__loading');
                 reply.classList.add('nutrition-chat-widget__message--error');
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'nutrition-chat-widget__retry';
+                retry.textContent = 'Thử lại';
+                retry.addEventListener('click', () => {
+                    input.value = message;
+                    if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                    else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                });
+                reply.appendChild(retry);
+                saveConversation();
             } finally {
                 busy = false;
                 input.disabled = false;

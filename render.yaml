@@ -5,8 +5,3 @@ services:
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /healthz
-    envVars:
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.5-flash-lite

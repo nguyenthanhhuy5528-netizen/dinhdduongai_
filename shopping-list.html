@@ -5,6 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Danh sách đi chợ | Ăn uống lành mạnh</title>
+    <meta name="description" content="Quản lý nguyên liệu cần mua theo nhóm, cập nhật số lượng và đánh dấu món đã mua; danh sách được lưu riêng trên trình duyệt này.">
+    <link rel="canonical" href="https://dinhdduongai.onrender.com/shopping-list.html">
+    <meta property="og:title" content="Danh sách đi chợ | Ăn uống lành mạnh">
+    <meta property="og:description" content="Quản lý nguyên liệu cần mua theo nhóm, cập nhật số lượng và đánh dấu món đã mua; danh sách được lưu riêng trên trình duyệt này.">
+    <meta property="og:type" content="website">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="shared.css">
@@ -13,7 +18,7 @@
 <body class="min-h-screen pb-12">
     <header class="bg-white/90 border-b border-emerald-950/5 sticky top-0 z-50 backdrop-blur-xl">
         <div class="max-w-7xl mx-auto px-5 md:px-8 py-4 site-header__inner">
-            <a href="diet-planner%20(2).html" class="flex items-center gap-x-3 no-underline text-slate-800">
+            <a href="/" class="flex items-center gap-x-3 no-underline text-slate-800">
                 <span class="w-11 h-11 bg-[#e7f4e8] rounded-2xl flex items-center justify-center shadow-sm" aria-hidden="true"><i class="fa-solid fa-leaf text-emerald-700 text-xl"></i></span>
                 <span><strong class="block text-lg font-extrabold">Ăn uống lành mạnh</strong><small class="text-[#18856b] font-semibold">Sống cân bằng</small></span>
             </a>
@@ -22,33 +27,38 @@
                 <a class="site-nav__link" href="meal-suggestions.html"><i class="fa-solid fa-utensils"></i>Gợi ý bữa ăn</a>
                 <a class="site-nav__link" href="shopping-list.html" aria-current="page"><i class="fa-solid fa-basket-shopping"></i>Danh sách</a>
             </nav>
-            <a href="diet-planner%20(2).html" class="text-sm font-bold text-emerald-700 hover:text-emerald-900"><i class="fa-solid fa-house mr-1"></i>Trang chính</a>
+            <a href="/" class="text-sm font-bold text-emerald-700 hover:text-emerald-900"><i class="fa-solid fa-house mr-1"></i>Trang chính</a>
         </div>
     </header>
 
     <main class="nutrition-page-shell space-y-6">
         <section class="nutrition-page-hero">
-            <p class="text-[11px] font-bold uppercase tracking-[.16em] text-[#18856b] mb-2">03 · Chuẩn bị nguyên liệu</p>
+            <p class="text-[11px] font-bold uppercase tracking-[.16em] text-[#18856b] mb-2">01 · Chuẩn bị nguyên liệu</p>
             <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900">Danh sách đi chợ</h1>
             <p class="mt-3 max-w-2xl text-slate-600">Nguyên liệu được thêm từ gợi ý bữa ăn sẽ xuất hiện tại đây. Danh sách được lưu trên trình duyệt này.</p>
         </section>
 
         <section class="nutrition-page-card">
-            <h2 class="text-xl font-extrabold text-slate-900">Thêm nguyên liệu</h2>
+            <h2 class="text-xl font-extrabold text-slate-900">02 · Thêm nguyên liệu</h2>
             <form id="shopping-form" class="mt-4 nutrition-page-grid" novalidate>
-                <label class="text-sm font-bold text-slate-600">Tên nguyên liệu
+                <label class="text-sm font-bold text-slate-600" for="shopping-name">Tên nguyên liệu
                     <input id="shopping-name" class="nutrition-field mt-1" type="text" maxlength="100" required placeholder="Ví dụ: Cà chua">
                 </label>
-                <label class="text-sm font-bold text-slate-600">Số lượng
+                <div>
+                    <label class="text-sm font-bold text-slate-600" for="shopping-quantity">Số lượng</label>
                     <div class="mt-1 flex gap-2">
                         <input id="shopping-quantity" class="nutrition-field" type="number" min="0.01" max="10000" step="0.1" required placeholder="1">
-                        <input id="shopping-unit" class="nutrition-field" type="text" maxlength="20" placeholder="kg, g, quả..." aria-label="Đơn vị">
+                        <label class="sr-only" for="shopping-unit">Đơn vị</label>
+                        <input id="shopping-unit" class="nutrition-field" type="text" maxlength="20" placeholder="kg, g, quả..." required>
                     </div>
-                </label>
-                <label class="text-sm font-bold text-slate-600">Nhóm nguyên liệu
+                </div>
+                <label class="text-sm font-bold text-slate-600" for="shopping-category">Nhóm nguyên liệu
                     <select id="shopping-category" class="nutrition-field mt-1">
                         <option value="vegetables">Rau củ</option>
-                        <option value="meat">Thịt cá</option>
+                        <option value="fruit">Trái cây</option>
+                        <option value="grains">Ngũ cốc - tinh bột</option>
+                        <option value="plant-protein">Đạm (đậu, trứng)</option>
+                        <option value="meat">Đạm (thịt, cá)</option>
                         <option value="dairy">Sữa</option>
                         <option value="seasoning">Gia vị</option>
                         <option value="other">Khác</option>
@@ -64,7 +74,7 @@
         <section class="nutrition-page-card">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 class="text-xl font-extrabold text-slate-900">Nguyên liệu cần mua</h2>
+                    <h2 class="text-xl font-extrabold text-slate-900">03 · Nguyên liệu cần mua</h2>
                     <p id="shopping-count" class="text-sm text-slate-500"></p>
                 </div>
                 <a href="meal-suggestions.html" class="nutrition-action nutrition-action--secondary"><i class="fa-solid fa-utensils"></i>Quay lại gợi ý bữa ăn</a>
@@ -75,19 +85,21 @@
 
         <section class="nutrition-page-card space-y-3">
             <div>
-                <p class="text-[11px] font-bold uppercase tracking-[.16em] text-[#18856b] mb-2">03 · Hỏi đáp</p>
+                <p class="text-[11px] font-bold uppercase tracking-[.16em] text-[#18856b] mb-2">04 · Hỏi đáp</p>
                 <h2 class="text-xl font-extrabold text-slate-900">Trợ lý dinh dưỡng</h2>
-                <p class="text-xs text-slate-500">Không chia sẻ thông tin nhạy cảm trong cuộc trò chuyện.</p>
+                <p class="text-xs text-slate-600">Câu hỏi được gửi tới máy chủ website trên Render để tạo câu trả lời cục bộ, không chuyển tới dịch vụ AI bên ngoài. Máy chủ chỉ xử lý trong request và không lưu hội thoại; lịch sử chat giữ trong tab đến khi đóng tab hoặc bấm “Làm mới” trên trang chính. Nội dung bạn tự gõ vẫn được gửi tới máy chủ.</p>
             </div>
             <div class="nutrition-chat-widget">
                 <section id="nutrition-chat-panel" class="nutrition-chat-widget__window" aria-labelledby="nutrition-chat-title">
                     <header class="nutrition-chat-widget__header">
-                        <p class="nutrition-chat-widget__eyebrow">Trợ lý sức khỏe</p>
-                        <h3 id="nutrition-chat-title" class="nutrition-chat-widget__title">Hỏi đáp về dinh dưỡng</h3>
+                        <p class="nutrition-chat-widget__eyebrow">Trợ lý dinh dưỡng</p>
+                        <h3 id="nutrition-chat-title" class="nutrition-chat-widget__title">Trợ lý dinh dưỡng</h3>
                         <p class="nutrition-chat-widget__subtitle">Câu trả lời chỉ mang tính tham khảo.</p>
                     </header>
-                    <div id="nutrition-chat-messages" class="nutrition-chat-widget__messages" aria-live="polite" aria-relevant="additions">
-                        <div class="nutrition-chat-widget__message nutrition-chat-widget__message--assistant">Xin chào! Bạn muốn hỏi gì về dinh dưỡng hôm nay?</div>
+                    <div id="nutrition-chat-messages" class="nutrition-chat-widget__messages" aria-live="polite" aria-relevant="additions"></div>
+                    <div class="nutrition-chat-consent">
+                        <p>Nếu đồng ý, tuổi, giới tính, cân nặng, chiều cao, mức vận động, mục tiêu, chế độ ăn, dị ứng và thực đơn hiện tại (nếu có) được gửi cùng câu hỏi tới máy chủ Render, chỉ xử lý trong request và không lưu trên server hay chuyển tới dịch vụ AI. Hồ sơ gốc lưu trong trình duyệt đến khi bạn xóa.</p>
+                        <label><input id="nutrition-chat-profile-consent" type="checkbox"> Tôi đồng ý gửi hồ sơ và thực đơn hiện tại (nếu có) để cá nhân hóa câu trả lời.</label>
                     </div>
                     <form id="nutrition-chat-form" class="nutrition-chat-widget__form">
                         <input id="nutrition-chat-input" class="nutrition-chat-widget__input" type="text" maxlength="1000" autocomplete="off" placeholder="Nhập câu hỏi..." aria-label="Nhập câu hỏi cho trợ lý dinh dưỡng">
@@ -98,6 +110,7 @@
         </section>
     </main>
     <script src="shared.js" defer></script>
+    <script src="nutrition-config.js" defer></script>
     <script src="nutrition-data.js" defer></script>
     <script src="shopping-list.js" defer></script>
 </body>

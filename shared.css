@@ -9,6 +9,23 @@
     --nutrition-paper: #fbf9f6;
 }
 
+body .text-slate-400 {
+    color: #475569 !important;
+}
+
+.nutrition-page-shell input[type="radio"],
+.nutrition-page-shell input[type="checkbox"],
+.nutrition-chat-consent input[type="checkbox"] {
+    accent-color: var(--nutrition-green);
+}
+
+.nutrition-page-shell :focus-visible,
+.nutrition-chat-widget :focus-visible,
+#shopping-modal :focus-visible {
+    outline: 3px solid #126b56;
+    outline-offset: 2px;
+}
+
 .site-header__inner {
     display: flex;
     align-items: center;
@@ -208,6 +225,42 @@
     animation: nutrition-chat-pulse .8s ease-in-out infinite alternate;
 }
 
+.nutrition-chat-consent {
+    padding: .65rem .9rem;
+    border-top: 1px solid var(--nutrition-border);
+    background: #fff;
+    color: #475569;
+    font-size: .72rem;
+    line-height: 1.5;
+}
+
+.nutrition-chat-consent p {
+    margin: 0 0 .4rem;
+}
+
+.nutrition-chat-consent label {
+    display: flex;
+    align-items: flex-start;
+    gap: .45rem;
+    font-weight: 700;
+}
+
+.nutrition-chat-consent input {
+    flex: 0 0 auto;
+    margin-top: .15rem;
+}
+
+.nutrition-chat-widget__retry {
+    display: block;
+    margin-top: .5rem;
+    border: 0;
+    background: transparent;
+    color: #12583f;
+    font: inherit;
+    font-weight: 800;
+    text-decoration: underline;
+}
+
 @keyframes nutrition-chat-pulse {
     to {
         opacity: .25;
@@ -313,6 +366,10 @@
 .nutrition-action--secondary:hover {
     background: #e0f1e5;
     color: #12583f;
+}
+
+.nutrition-action[hidden] {
+    display: none;
 }
 
 .nutrition-empty-state {
