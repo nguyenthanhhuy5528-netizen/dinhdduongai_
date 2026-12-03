@@ -4,11 +4,22 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
+try {
+    process.loadEnvFile(path.join(__dirname, '.env'));
+} catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+}
+
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '0.0.0.0';
 const maxBodyBytes = 16 * 1024;
 const rateLimitWindowMs = 60 * 1000;
 const maxChatRequestsPerWindow = 30;
+const openRouterEndpoint = 'https://openrouter.ai/api/v1/chat/completions';
+const openRouterModel = 'openrouter/free';
+const openRouterTimeoutMs = 15000;
+const maxProviderErrorLength = 1000;
+const nutritionSystemPrompt = 'Bạn là trợ lý cung cấp thông tin dinh dưỡng phổ thông bằng tiếng Việt. Chỉ trả lời câu hỏi chung về dinh dưỡng, thực phẩm và thói quen ăn uống; không chẩn đoán, kê đơn hay thay thế bác sĩ/chuyên gia dinh dưỡng. Không cá nhân hóa tư vấn y tế. Với người dưới 18 tuổi, không hướng dẫn giảm/tăng cân hoặc hạn chế calo; khuyên họ trao đổi với người chăm sóc và chuyên gia y tế. Với dấu hiệu rối loạn ăn uống, tự làm hại hoặc tình trạng khẩn cấp, phản hồi đồng cảm, không đưa chỉ dẫn gây hại và khuyên tìm trợ giúp phù hợp (115 tại Việt Nam khi nguy cấp).';
 const chatRequestCounts = new Map();
 const staticFiles = new Map([
     ['index.html', 'text/html; charset=utf-8'],
@@ -95,26 +106,6 @@ function getSafetyResponse(query) {
     return '';
 }
 
-function answerNutritionQuestion(query) {
-    const safetyResponse = getSafetyResponse(query);
-    if (safetyResponse) return safetyResponse;
-
-    const normalized = query.toLocaleLowerCase('vi');
-    if (/\b(?:em|mình|tôi)\s*(?:là\s*)?(?:[6-9]|1[0-7])\s*tuổi\b|\b(?:[6-9]|1[0-7])\s*tuổi\b/i.test(normalized)) {
-        return 'Với người dưới 18 tuổi, nhu cầu dinh dưỡng thay đổi theo tuổi và tăng trưởng; công cụ không phân loại BMI và không đưa kế hoạch thay đổi cân nặng. Hãy trao đổi với bác sĩ hoặc chuyên gia dinh dưỡng nhi nếu cần điều chỉnh cân nặng. Mình có thể chia sẻ kiến thức ăn uống cân bằng chung, không thay thế tư vấn y tế.';
-    }
-    if (/bmi|chỉ số cơ thể/.test(normalized)) {
-        return 'BMI được tính bằng cân nặng (kg) chia cho bình phương chiều cao (m). Đây chỉ là chỉ số sàng lọc tham khảo, không phải chẩn đoán; với người dưới 18 tuổi, BMI cần được đánh giá theo tuổi và giới tính bởi chuyên gia.';
-    }
-    if (/dị ứng|đậu phộng|hải sản|trứng|ăn chay/.test(normalized)) {
-        return 'Hãy kiểm tra kỹ nhãn thành phần và hỏi nơi chế biến về nguy cơ nhiễm chéo. Danh sách nguyên liệu không thể bảo đảm an toàn tuyệt đối; nếu từng có phản ứng dị ứng nghiêm trọng, hãy hỏi bác sĩ.';
-    }
-    if (/thực đơn|món ăn|bữa ăn/.test(normalized)) {
-        return 'Một bữa ăn cân bằng có thể gồm rau quả, nguồn đạm phù hợp và tinh bột. Nếu muốn gợi ý cụ thể, hãy cho biết món bạn thích, nguyên liệu sẵn có và thực phẩm cần tránh.';
-    }
-    return 'Mình có thể chia sẻ thông tin dinh dưỡng phổ thông về bữa ăn, thực phẩm và thói quen lành mạnh. Bạn muốn hỏi điều gì cụ thể? Câu trả lời không thay thế tư vấn của bác sĩ hoặc chuyên gia dinh dưỡng.';
-}
-
 function requireAdultAge(age) {
     if (!Number.isInteger(age) || age < 6 || age > 80) {
         throw Object.assign(new Error('Hãy nhập hồ sơ tuổi hợp lệ từ 6 đến 80 trước khi dùng trợ lý.'), { statusCode: 400 });
@@ -124,7 +115,83 @@ function requireAdultAge(age) {
     }
 }
 
-async function handleChat(request, response) {
+function hasPersonalHealthDetails(query) {
+    const self = '(?:tôi|mình|em|tớ)';
+    const numberAndUnit = '\\d+(?:[.,]\\d+)?\\s*(?:kg|kilô?g(?:am)?|cm|mét|m)';
+    const personalWeight = new RegExp(`(?:${self})\\s+(?:hiện\\s+)?(?:nặng|cân nặng(?: của tôi)? là)\\s*${numberAndUnit}|cân nặng\\s+(?:của\\s+)?${self}\\s+(?:là\\s*)?${numberAndUnit}`, 'i');
+    const personalHeight = new RegExp(`(?:${self})\\s+(?:cao|có chiều cao(?: là)?)\\s*${numberAndUnit}|chiều cao\\s+(?:của\\s+)?${self}\\s+(?:là\\s*)?${numberAndUnit}`, 'i');
+    const personalAge = new RegExp(`${self}\\s+(?:hiện\\s+)?(?:là\\s*)?\\d{1,2}\\s*tuổi`, 'i');
+    const personalCondition = new RegExp(`${self}\\s+(?:đang\\s+)?(?:bị|mắc|có bệnh|được chẩn đoán(?: là)?|đang điều trị)\\s+.{1,60}`, 'i');
+    const personalAllergy = new RegExp(`${self}\\s+(?:bị\\s+)?dị ứng(?:\\s+với)?\\s+\\S+|dị ứng\\s+(?:của\\s+)?${self}\\s+(?:là\\s*)?\\S+`, 'i');
+    return personalWeight.test(query)
+        || personalHeight.test(query)
+        || personalAge.test(query)
+        || personalCondition.test(query)
+        || personalAllergy.test(query);
+}
+
+function redactProviderError(body, apiKey) {
+    return String(body)
+        .replaceAll(apiKey, '[REDACTED]')
+        .replace(/\bBearer\s+[^\s"',}]+/gi, 'Bearer [REDACTED]')
+        .replace(/(["']?(?:api[_ -]?key|authorization|token|secret)["']?\s*[:=]\s*)["']?[^,\s}"']+/gi, '$1[REDACTED]')
+        .slice(0, maxProviderErrorLength);
+}
+
+async function getOpenRouterAnswer(query, apiKey, fetchImpl, timeoutMs) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const upstream = await fetchImpl(openRouterEndpoint, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${apiKey}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                model: openRouterModel,
+                messages: [
+                    { role: 'system', content: nutritionSystemPrompt },
+                    { role: 'user', content: query }
+                ],
+                temperature: 0.7,
+                max_tokens: 1024
+            }),
+            signal: controller.signal
+        });
+        const responseBody = await upstream.text();
+        if (!upstream.ok) {
+            console.error('OpenRouter request failed:', {
+                status: upstream.status,
+                providerError: redactProviderError(responseBody, apiKey)
+            });
+            throw Object.assign(new Error('Trợ lý AI tạm thời gặp lỗi khi xử lý câu hỏi. Vui lòng thử lại sau.'), { statusCode: 502 });
+        }
+
+        let payload;
+        try {
+            payload = JSON.parse(responseBody);
+        } catch {
+            throw Object.assign(new Error('Trợ lý AI trả về phản hồi không hợp lệ. Vui lòng thử lại sau.'), { statusCode: 502 });
+        }
+        const answer = payload && payload.choices && payload.choices[0]
+            && payload.choices[0].message && payload.choices[0].message.content;
+        if (typeof answer !== 'string' || !answer.trim()) {
+            throw Object.assign(new Error('Trợ lý AI trả về phản hồi không hợp lệ. Vui lòng thử lại sau.'), { statusCode: 502 });
+        }
+        return answer.trim();
+    } catch (error) {
+        if (error.statusCode) throw error;
+        if (error.name === 'AbortError') {
+            throw Object.assign(new Error('Trợ lý AI hết thời gian chờ. Vui lòng thử lại sau.'), { statusCode: 504 });
+        }
+        throw Object.assign(new Error('Không thể kết nối đến trợ lý AI. Vui lòng thử lại sau.'), { statusCode: 502 });
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function handleChat(request, response, options) {
     if (request.method !== 'POST') {
         response.setHeader('Allow', 'POST');
         return sendJson(response, 405, { error: 'Phương thức không được hỗ trợ.' });
@@ -142,18 +209,35 @@ async function handleChat(request, response) {
             return sendJson(response, 400, { error: 'Câu hỏi cần có nội dung và không vượt quá 1.000 ký tự.' });
         }
         requireAdultAge(payload.age);
+        const query = payload.query.trim();
+        const safetyResponse = getSafetyResponse(query);
+        if (safetyResponse) return sendJson(response, 200, { answer: safetyResponse });
+        if (hasPersonalHealthDetails(query)) {
+            return sendJson(response, 400, {
+                error: 'Để bảo vệ quyền riêng tư, vui lòng không gửi thông tin sức khỏe cá nhân. Hãy hỏi về dinh dưỡng nói chung.'
+            });
+        }
+        const apiKey = options.env.OPENROUTER_API_KEY;
+        if (typeof apiKey !== 'string' || !apiKey.trim()) {
+            return sendJson(response, 503, { error: 'Trợ lý AI chưa được cấu hình. Vui lòng thử lại sau.' });
+        }
         return sendJson(response, 200, {
-            answer: answerNutritionQuestion(payload.query.trim())
+            answer: await getOpenRouterAnswer(query, apiKey.trim(), options.fetchImpl, options.timeoutMs)
         });
     } catch (error) {
-        if (!error.statusCode) console.error('Unexpected local assistant error:', error.message);
+        if (!error.statusCode) console.error('Unexpected chat error:', error.message);
         return sendJson(response, error.statusCode || 500, {
             error: error.statusCode ? error.message : 'Máy chủ không thể hoàn tất yêu cầu. Vui lòng thử lại.'
         });
     }
 }
 
-function createServer() {
+function createServer(options = {}) {
+    const chatOptions = {
+        fetchImpl: options.fetchImpl || globalThis.fetch,
+        env: options.env || process.env,
+        timeoutMs: options.timeoutMs || openRouterTimeoutMs
+    };
     return http.createServer(async (request, response) => {
         response.setHeader('X-Content-Type-Options', 'nosniff');
         response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -166,7 +250,7 @@ function createServer() {
             return sendJson(response, 400, { error: 'Đường dẫn không hợp lệ.' });
         }
 
-        if (pathname === 'api/chat') return handleChat(request, response);
+        if (pathname === 'api/chat') return handleChat(request, response, chatOptions);
         if (pathname === 'healthz' && request.method === 'GET') {
             return sendJson(response, 200, { status: 'ok' });
         }
@@ -207,7 +291,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-    answerNutritionQuestion,
     createServer,
     getSafetyResponse
 };
