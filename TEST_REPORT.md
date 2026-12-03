@@ -100,3 +100,9 @@ Mở `http://localhost:3000`; kiểm tra `/healthz`, `/`, `/diet-planner%20(2).h
 - Đã gỡ checkbox đồng ý và khối hướng dẫn dài. Không bật Gemini; backend tiếp tục trả lời cục bộ.
 - Frontend chỉ gửi câu hỏi; backend không còn xác thực/đọc profile trong `/api/chat`, kể cả khi client tự gửi trường `profile`.
 - Tĩnh đã rà soát sau cập nhật; kiểm thử Node/browser vẫn chưa chạy do thiếu Node.js/npm trong môi trường này.
+
+## Giới hạn tuổi trợ lý
+
+- `/api/chat` hiện yêu cầu trường `age` là số nguyên 6–80 và trả HTTP 403 nếu dưới 18; frontend chỉ gửi tuổi từ hồ sơ cục bộ cùng câu hỏi.
+- Backend không nhận/sử dụng hồ sơ cân nặng, dị ứng hoặc thực đơn. Đây là kiểm tra tuổi tự khai từ trình duyệt, không phải xác minh danh tính và có thể bị giả mạo bởi client tùy ý.
+- Bài test server có trường hợp tuổi thiếu/không hợp lệ và tuổi 17; chưa chạy được do môi trường chưa có Node.js/npm. Gemini vẫn không được tích hợp.

@@ -56,12 +56,13 @@ test('legacy home URL redirects permanently to the canonical root', async () => 
     assert.equal(response.headers.get('location'), '/');
 });
 
-test('chat API ignores profile data and answers locally without Gemini configuration', async () => {
+test('chat API requires an adult age, ignores profile data and answers locally', async () => {
     const response = await fetch(`${origin}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             query: 'Thực đơn hiện tại của tôi là gì?',
+            age: 30,
             profile: {
                 age: 30,
                 gender: 'female',
@@ -79,4 +80,24 @@ test('chat API ignores profile data and answers locally without Gemini configura
     const body = await response.json();
     assert.match(body.answer, /rau quả, nguồn đạm phù hợp và tinh bột/);
     assert.doesNotMatch(body.answer, /Cơm gà và rau/);
+});
+
+test('chat API rejects users under 18', async () => {
+    const response = await fetch(`${origin}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'Gợi ý bữa ăn', age: 17 })
+    });
+    assert.equal(response.status, 403);
+    assert.match((await response.json()).error, /18 tuổi trở lên/i);
+});
+
+test('chat API rejects missing or invalid age', async () => {
+    const response = await fetch(`${origin}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'Gợi ý bữa ăn' })
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /hồ sơ tuổi hợp lệ/i);
 });

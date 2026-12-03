@@ -69,7 +69,7 @@
         return { answer: answer.trim(), conversation_id: payload.conversation_id || '' };
     }
 
-    async function request(query) {
+    async function request(query, age) {
         if (typeof query !== 'string' || !query.trim()) throw new Error('Hãy nhập nội dung cần gửi.');
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -77,7 +77,7 @@
             const response = await fetch('/api/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ query: query.trim() }),
+                body: JSON.stringify({ query: query.trim(), age }),
                 signal: controller.signal
             });
             const raw = await response.text();
@@ -202,7 +202,10 @@
             reply.classList.add('nutrition-chat-widget__loading');
 
             try {
-                const response = await request(message);
+                const profile = window.NutritionStore
+                    ? window.NutritionStore.readProfile()
+                    : null;
+                const response = await request(message, profile ? profile.age : null);
                 const answer = response.answer;
                 reply.textContent = answer;
                 reply.classList.remove('nutrition-chat-widget__loading');

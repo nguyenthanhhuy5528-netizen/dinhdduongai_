@@ -115,6 +115,15 @@ function answerNutritionQuestion(query) {
     return 'Mình có thể chia sẻ thông tin dinh dưỡng phổ thông về bữa ăn, thực phẩm và thói quen lành mạnh. Bạn muốn hỏi điều gì cụ thể? Câu trả lời không thay thế tư vấn của bác sĩ hoặc chuyên gia dinh dưỡng.';
 }
 
+function requireAdultAge(age) {
+    if (!Number.isInteger(age) || age < 6 || age > 80) {
+        throw Object.assign(new Error('Hãy nhập hồ sơ tuổi hợp lệ từ 6 đến 80 trước khi dùng trợ lý.'), { statusCode: 400 });
+    }
+    if (age < 18) {
+        throw Object.assign(new Error('Trợ lý dinh dưỡng chỉ dành cho người từ 18 tuổi trở lên. Người dưới 18 tuổi vui lòng tham khảo chuyên gia dinh dưỡng nhi.'), { statusCode: 403 });
+    }
+}
+
 async function handleChat(request, response) {
     if (request.method !== 'POST') {
         response.setHeader('Allow', 'POST');
@@ -132,6 +141,7 @@ async function handleChat(request, response) {
         if (!payload || typeof payload.query !== 'string' || !payload.query.trim() || payload.query.length > 1000) {
             return sendJson(response, 400, { error: 'Câu hỏi cần có nội dung và không vượt quá 1.000 ký tự.' });
         }
+        requireAdultAge(payload.age);
         return sendJson(response, 200, {
             answer: answerNutritionQuestion(payload.query.trim())
         });

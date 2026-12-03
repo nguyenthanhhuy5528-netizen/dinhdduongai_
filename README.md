@@ -38,7 +38,8 @@ Chat là giao diện trao đổi trên website, nhưng phần trả lời hiện
 Điều khoản Gemini API hiện cấm dùng API trong ứng dụng hướng tới hoặc có khả năng được người dưới 18 tuổi sử dụng; Free Tier cũng cảnh báo không gửi dữ liệu cá nhân/nhạy cảm. Nếu sau này thay nhà cung cấp, cần đánh giá điều khoản, đối tượng người dùng và quy định dữ liệu trước khi triển khai.
 
 - Hồ sơ dùng chung (`nutrition_profile_v1`), lịch sử sức khỏe và danh sách đi chợ được lưu trong `localStorage` của trình duyệt; dữ liệu không đồng bộ giữa thiết bị. Hồ sơ còn đến khi người dùng xóa.
-- Câu hỏi được gửi tới máy chủ website trên Render để tạo câu trả lời cục bộ. Frontend không gửi hồ sơ tuổi, cân nặng, dị ứng hoặc thực đơn; server cũng bỏ qua trường `profile` nếu client tự thêm vào request. Lịch sử hội thoại chỉ lưu trong `sessionStorage` của tab này.
+- Route trợ lý chỉ chấp nhận tuổi hồ sơ 18–80; tuổi được kiểm tra ở backend. Đây là kiểm tra dữ liệu tự khai trong hồ sơ cục bộ, không phải xác minh danh tính/tuổi. Các trang theo dõi và lập thực đơn vẫn giữ phạm vi tuổi hiện có.
+- Câu hỏi và tuổi được gửi tới máy chủ website trên Render để giới hạn truy cập trợ lý cục bộ. Frontend không gửi cân nặng, dị ứng hoặc thực đơn; server bỏ qua trường `profile` nếu client tự thêm vào request. Lịch sử hội thoại chỉ lưu trong `sessionStorage` của tab này.
 - Nội dung người dùng tự nhập trong câu hỏi vẫn được gửi tới máy chủ website; tránh nhập thông tin cá nhân không cần thiết. Render có thể lưu metadata vận hành theo chính sách nền tảng.
 - Các thư viện giao diện và phông chữ tải từ CDN cần kết nối Internet.
 
