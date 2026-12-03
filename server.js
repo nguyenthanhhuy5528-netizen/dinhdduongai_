@@ -3,7 +3,6 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { goals: goalLabels } = require('./nutrition-config');
 
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '0.0.0.0';
@@ -11,11 +10,6 @@ const maxBodyBytes = 16 * 1024;
 const rateLimitWindowMs = 60 * 1000;
 const maxChatRequestsPerWindow = 30;
 const chatRequestCounts = new Map();
-const allergyLabels = Object.freeze({
-    peanut: 'đậu phộng',
-    seafood: 'hải sản',
-    egg: 'trứng'
-});
 const staticFiles = new Map([
     ['index.html', 'text/html; charset=utf-8'],
     ['health-tracker.html', 'text/html; charset=utf-8'],
@@ -85,88 +79,40 @@ async function readJsonBody(request) {
     }
 }
 
-function validateProfile(profile) {
-    if (profile === undefined || profile === null) return null;
-    const validAllergies = new Set(Object.keys(allergyLabels));
-    const goal = typeof profile.goal === 'string' ? profile.goal : '';
-    if (!profile || !Number.isInteger(profile.age) || profile.age < 6 || profile.age > 80
-        || !Number.isFinite(profile.weightKg) || profile.weightKg < 2 || profile.weightKg > 400
-        || !Number.isFinite(profile.heightCm) || profile.heightCm < 50 || profile.heightCm > 250
-        || !Number.isFinite(profile.activityFactor) || profile.activityFactor < 1 || profile.activityFactor > 2.5
-        || !['male', 'female'].includes(profile.gender)
-        || !Object.prototype.hasOwnProperty.call(goalLabels, goal)
-        || typeof profile.vegetarian !== 'boolean'
-        || !Array.isArray(profile.allergies) || profile.allergies.length > validAllergies.size
-        || profile.allergies.some(allergy => !validAllergies.has(allergy))
-        || (profile.currentMeals !== undefined && (!Array.isArray(profile.currentMeals)
-            || profile.currentMeals.length > 12
-            || profile.currentMeals.some(meal => typeof meal !== 'string' || meal.length > 160)))) {
-        throw Object.assign(new Error('Hồ sơ được gửi không hợp lệ.'), { statusCode: 400 });
-    }
-    return {
-        age: profile.age,
-        weightKg: profile.weightKg,
-        heightCm: profile.heightCm,
-        activityFactor: profile.activityFactor,
-        gender: profile.gender,
-        goal: profile.goal,
-        vegetarian: profile.vegetarian,
-        allergies: [...new Set(profile.allergies)],
-        currentMeals: Array.isArray(profile.currentMeals) ? profile.currentMeals.slice() : []
-    };
-}
-
-function getSafetyResponse(query, profile) {
+function getSafetyResponse(query) {
     const urgentRisk = /tự\s*(sát|tử|làm\s*hại)|muốn\s*chết|không\s*muốn\s*sống|kết\s*thúc\s*cuộc\s*đời/i.test(query);
     const eatingRisk = /nhịn\s*(ăn|đói)|nôn\s*(ép|cố\s*ý)|tự\s*gây\s*nôn|bỏ\s*(?:ăn|bữa).{0,30}(?:bù|giảm cân)|bù\s*đắp.{0,30}(?:ăn|bữa)/i.test(query);
     const bmiMatch = query.match(/\bBMI\s*(?:(?:là|=|:|dưới|<)\s*)?(\d{1,2}(?:[.,]\d+)?)/i);
     const bmiValue = bmiMatch ? Number(bmiMatch[1].replace(',', '.')) : NaN;
     const statedLowBmi = Number.isFinite(bmiValue) && (bmiValue < 18.5
         || (/(?:dưới|<)/i.test(bmiMatch[0]) && bmiValue <= 18.5));
-    const calculatedLowBmi = profile && profile.age >= 18
-        && profile.weightKg / ((profile.heightCm / 100) ** 2) < 16;
-
     if (urgentRisk) {
         return 'Mình rất tiếc vì bạn đang phải trải qua cảm giác này. Nếu bạn có thể tự làm hại mình ngay lúc này, hãy gọi 115 hoặc đến cơ sở cấp cứu gần nhất, và nhờ một người bạn tin tưởng ở bên ngay bây giờ. Bạn cũng có thể liên hệ bác sĩ hoặc chuyên gia tâm lý; mình không thể thay thế hỗ trợ khẩn cấp.';
     }
-    if (eatingRisk || statedLowBmi || calculatedLowBmi) {
+    if (eatingRisk || statedLowBmi) {
         return 'Mình nghe bạn đang gặp chuyện khó khăn với ăn uống hoặc cân nặng. Mình không thể đưa kế hoạch giảm calo, mẹo nhịn ăn hay cách gây nôn. Hãy trao đổi sớm với bác sĩ, chuyên gia dinh dưỡng hoặc chuyên gia tâm lý; nếu bạn đang chóng mặt, ngất, đau ngực hoặc thấy nguy hiểm, hãy gọi 115.';
     }
     return '';
 }
 
-function answerNutritionQuestion(query, profile) {
-    const safetyResponse = getSafetyResponse(query, profile);
+function answerNutritionQuestion(query) {
+    const safetyResponse = getSafetyResponse(query);
     if (safetyResponse) return safetyResponse;
 
     const normalized = query.toLocaleLowerCase('vi');
-    if (profile && profile.age < 18) {
+    if (/\b(?:em|mình|tôi)\s*(?:là\s*)?(?:[6-9]|1[0-7])\s*tuổi\b|\b(?:[6-9]|1[0-7])\s*tuổi\b/i.test(normalized)) {
         return 'Với người dưới 18 tuổi, nhu cầu dinh dưỡng thay đổi theo tuổi và tăng trưởng; công cụ không phân loại BMI và không đưa kế hoạch thay đổi cân nặng. Hãy trao đổi với bác sĩ hoặc chuyên gia dinh dưỡng nhi nếu cần điều chỉnh cân nặng. Mình có thể chia sẻ kiến thức ăn uống cân bằng chung, không thay thế tư vấn y tế.';
     }
     if (/bmi|chỉ số cơ thể/.test(normalized)) {
-        if (profile) {
-            const bmi = profile.weightKg / ((profile.heightCm / 100) ** 2);
-            return `BMI tham khảo theo hồ sơ hiện tại là ${bmi.toFixed(1)}. Đây chỉ là phép tính sàng lọc, không phải chẩn đoán và cần được đánh giá cùng các yếu tố sức khỏe khác bởi chuyên gia.`;
-        }
-        return 'BMI được tính bằng cân nặng (kg) chia cho bình phương chiều cao (m). Đây chỉ là chỉ số sàng lọc tham khảo, không phải chẩn đoán; nếu muốn cá nhân hóa, bạn có thể nhập hồ sơ ở trang chính và tự chọn cho phép trợ lý tham khảo.';
+        return 'BMI được tính bằng cân nặng (kg) chia cho bình phương chiều cao (m). Đây chỉ là chỉ số sàng lọc tham khảo, không phải chẩn đoán; với người dưới 18 tuổi, BMI cần được đánh giá theo tuổi và giới tính bởi chuyên gia.';
     }
-    if (/dị ứng|đậu phộng|hải sản|trứng|ăn chay/.test(normalized) && profile) {
-        const restrictions = [
-            ...(profile.vegetarian ? ['chế độ ăn không thịt, cá và trứng'] : []),
-            ...profile.allergies.map(allergy => `dị ứng ${allergyLabels[allergy]}`)
-        ];
-        return restrictions.length
-            ? `Đã nhận được hồ sơ bạn đồng ý chia sẻ; các hạn chế được ghi nhận gồm ${restrictions.join(', ')}. Hãy luôn đọc nhãn thành phần và hỏi nơi chế biến về nguy cơ nhiễm chéo; danh sách nguyên liệu không thể bảo đảm an toàn tuyệt đối.`
-            : 'Hãy ghi rõ thực phẩm cần tránh và đọc kỹ nhãn thành phần. Nếu dị ứng nặng, hỏi nơi chế biến về nguy cơ nhiễm chéo; công cụ không thể bảo đảm an toàn tuyệt đối.';
+    if (/dị ứng|đậu phộng|hải sản|trứng|ăn chay/.test(normalized)) {
+        return 'Hãy kiểm tra kỹ nhãn thành phần và hỏi nơi chế biến về nguy cơ nhiễm chéo. Danh sách nguyên liệu không thể bảo đảm an toàn tuyệt đối; nếu từng có phản ứng dị ứng nghiêm trọng, hãy hỏi bác sĩ.';
     }
-    if (/thực đơn|món ăn|món hiện tại/.test(normalized) && profile && profile.currentMeals.length) {
-        return `Thực đơn hiện tại bạn đồng ý chia sẻ gồm: ${profile.currentMeals.join(', ')}. Đây là gợi ý phổ thông, chưa được cá nhân hóa về khẩu phần hay dinh dưỡng; hãy kiểm tra thành phần và dị ứng trước khi dùng.`;
+    if (/thực đơn|món ăn|bữa ăn/.test(normalized)) {
+        return 'Một bữa ăn cân bằng có thể gồm rau quả, nguồn đạm phù hợp và tinh bột. Nếu muốn gợi ý cụ thể, hãy cho biết món bạn thích, nguyên liệu sẵn có và thực phẩm cần tránh.';
     }
-    const goal = profile ? goalLabels[profile.goal] : '';
-    const context = profile
-        ? `Mình sẽ tham khảo hồ sơ bạn đã đồng ý gửi${goal ? ` (mục tiêu ${goal})` : ''}. `
-        : '';
-    return `${context}Một bữa ăn cân bằng thường có rau quả, nguồn đạm phù hợp và tinh bột; chọn thực phẩm đa dạng, uống nước theo nhu cầu và duy trì thói quen ăn đều. Đây là thông tin chung, không phải chẩn đoán hay kế hoạch y tế. Bạn có thể hỏi về một chủ đề cụ thể như bữa sáng, chất xơ hoặc cách đọc nhãn thực phẩm.`;
+    return 'Mình có thể chia sẻ thông tin dinh dưỡng phổ thông về bữa ăn, thực phẩm và thói quen lành mạnh. Bạn muốn hỏi điều gì cụ thể? Câu trả lời không thay thế tư vấn của bác sĩ hoặc chuyên gia dinh dưỡng.';
 }
 
 async function handleChat(request, response) {
@@ -186,9 +132,8 @@ async function handleChat(request, response) {
         if (!payload || typeof payload.query !== 'string' || !payload.query.trim() || payload.query.length > 1000) {
             return sendJson(response, 400, { error: 'Câu hỏi cần có nội dung và không vượt quá 1.000 ký tự.' });
         }
-        const profile = validateProfile(payload.profile);
         return sendJson(response, 200, {
-            answer: answerNutritionQuestion(payload.query.trim(), profile)
+            answer: answerNutritionQuestion(payload.query.trim())
         });
     } catch (error) {
         if (!error.statusCode) console.error('Unexpected local assistant error:', error.message);
@@ -254,6 +199,5 @@ if (require.main === module) {
 module.exports = {
     answerNutritionQuestion,
     createServer,
-    getSafetyResponse,
-    validateProfile
+    getSafetyResponse
 };

@@ -110,21 +110,12 @@
         <section class="nutrition-page-card space-y-3">
             <div>
                 <p class="text-[11px] font-bold uppercase tracking-[.16em] text-[#18856b] mb-2">04 · Hỏi đáp</p>
-                <h2 class="text-xl font-extrabold text-slate-900">Trợ lý dinh dưỡng</h2>
-                <p class="text-xs text-slate-600">Câu hỏi được gửi tới máy chủ website trên Render để tạo câu trả lời cục bộ, không chuyển tới dịch vụ AI bên ngoài. Máy chủ chỉ xử lý trong request và không lưu hội thoại; lịch sử chat giữ trong tab đến khi đóng tab hoặc bấm “Làm mới” trên trang chính. Nội dung bạn tự gõ vẫn được gửi tới máy chủ.</p>
+                <h2 id="nutrition-chat-title" class="text-xl font-extrabold text-slate-900">Trợ lý dinh dưỡng</h2>
+                <p class="text-xs text-slate-600">Hỏi đáp dinh dưỡng phổ thông, không thay thế tư vấn y tế.</p>
             </div>
             <div class="nutrition-chat-widget">
                 <section id="nutrition-chat-panel" class="nutrition-chat-widget__window" aria-labelledby="nutrition-chat-title">
-                    <header class="nutrition-chat-widget__header">
-                        <p class="nutrition-chat-widget__eyebrow">Trợ lý dinh dưỡng</p>
-                        <h3 id="nutrition-chat-title" class="nutrition-chat-widget__title">Trợ lý dinh dưỡng</h3>
-                        <p class="nutrition-chat-widget__subtitle">Câu trả lời chỉ mang tính tham khảo.</p>
-                    </header>
                     <div id="nutrition-chat-messages" class="nutrition-chat-widget__messages" aria-live="polite" aria-relevant="additions"></div>
-                    <div class="nutrition-chat-consent">
-                        <p>Nếu đồng ý, tuổi, giới tính, cân nặng, chiều cao, mức vận động, mục tiêu, chế độ ăn, dị ứng và thực đơn hiện tại (nếu có) được gửi cùng câu hỏi tới máy chủ Render, chỉ xử lý trong request và không lưu trên server hay chuyển tới dịch vụ AI. Hồ sơ gốc lưu trong trình duyệt đến khi bạn xóa.</p>
-                        <label><input id="nutrition-chat-profile-consent" type="checkbox"> Tôi đồng ý gửi hồ sơ và thực đơn hiện tại (nếu có) để cá nhân hóa câu trả lời.</label>
-                    </div>
                     <form id="nutrition-chat-form" class="nutrition-chat-widget__form">
                         <input id="nutrition-chat-input" class="nutrition-chat-widget__input" type="text" maxlength="1000" autocomplete="off" placeholder="Nhập câu hỏi..." aria-label="Nhập câu hỏi cho trợ lý dinh dưỡng">
                         <button id="nutrition-chat-send" class="nutrition-chat-widget__send" type="submit" aria-label="Gửi tin nhắn"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>

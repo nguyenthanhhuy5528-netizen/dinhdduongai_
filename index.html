@@ -226,19 +226,15 @@
                     </div>
                 </div>
                 <div class="nutrition-chat-widget">
-                    <section id="nutrition-chat-panel" class="nutrition-chat-widget__window" aria-labelledby="nutrition-chat-title">
-                        <header class="nutrition-chat-widget__header">
-                            <div>
-                                <p class="nutrition-chat-widget__eyebrow">03 · Hỏi đáp</p>
-                                <h2 id="nutrition-chat-title" class="nutrition-chat-widget__title">Trợ lý dinh dưỡng</h2>
-                                <p class="nutrition-chat-widget__subtitle">Trợ lý xử lý câu hỏi trên máy chủ website; không gửi tới dịch vụ AI bên ngoài.</p>
-                            </div>
-                        </header>
-                        <div id="nutrition-chat-messages" class="nutrition-chat-widget__messages" aria-live="polite" aria-relevant="additions"></div>
-                        <div class="nutrition-chat-consent">
-                            <p>Câu hỏi được gửi tới máy chủ website trên Render để xử lý trong bộ nhớ; không chuyển tới dịch vụ AI bên ngoài. Lịch sử chat chỉ lưu trong tab này đến khi đóng tab hoặc làm mới chat. Website không thu thập bệnh nền; nếu tự ghi trong câu hỏi, nội dung đó vẫn được gửi tới máy chủ. Hồ sơ và thực đơn hiện tại (nếu có) chỉ được gửi khi bạn đồng ý; hồ sơ trên trình duyệt còn đến khi bạn xóa.</p>
-                            <label><input id="nutrition-chat-profile-consent" type="checkbox"> Tôi đồng ý gửi hồ sơ tuổi, giới tính, cân nặng, chiều cao, mức vận động, mục tiêu, chế độ ăn, dị ứng và thực đơn hiện tại (nếu có) tới máy chủ website để cá nhân hóa câu trả lời.</label>
+                    <header class="nutrition-chat-widget__header">
+                        <div>
+                            <p class="nutrition-chat-widget__eyebrow">03 · Hỏi đáp</p>
+                            <h2 id="nutrition-chat-title" class="nutrition-chat-widget__title">Trợ lý dinh dưỡng</h2>
+                            <p class="text-sm text-slate-500">Hỏi đáp dinh dưỡng phổ thông, không thay thế tư vấn y tế.</p>
                         </div>
+                    </header>
+                    <section id="nutrition-chat-panel" class="nutrition-chat-widget__window" aria-labelledby="nutrition-chat-title">
+                        <div id="nutrition-chat-messages" class="nutrition-chat-widget__messages" aria-live="polite" aria-relevant="additions"></div>
                         <form id="nutrition-chat-form" class="nutrition-chat-widget__form">
                             <input id="nutrition-chat-input" class="nutrition-chat-widget__input" type="text" maxlength="500" autocomplete="off" placeholder="Nhập câu hỏi..." aria-label="Nhập câu hỏi cho trợ lý dinh dưỡng">
                             <button id="nutrition-chat-send" class="nutrition-chat-widget__send" type="submit" aria-label="Gửi tin nhắn">
@@ -656,14 +652,6 @@
             }
             return p;
         }
-        window.getNutritionChatContext = function () {
-            const profile = NutritionStore.readProfile();
-            if (!profile) return null;
-            profile.currentMeals = S.menu
-                ? S.menu.meals.map(meal => `${SLOT[meal.t]}: ${meal.n}`)
-                : [];
-            return profile;
-        };
         $('diet-form').addEventListener('submit', e => {
             e.preventDefault();
             const p = read();
@@ -699,7 +687,6 @@
             $('diet-form').reset();
             S = {};
             resetNutritionChat();
-            $('nutrition-chat-profile-consent').checked = false;
             $('diet-form-warning').textContent = '';
             $('shopping-modal').hidden = true;
             $('shopping-modal').classList.add('hidden');
@@ -718,7 +705,6 @@
             try {
                 NutritionStore.clearProfile();
                 resetApp();
-                $('nutrition-chat-profile-consent').checked = false;
                 $('diet-form-warning').textContent = 'Đã xóa hồ sơ khỏi trình duyệt này.';
             } catch (error) {
                 $('diet-form-warning').textContent = error.message;

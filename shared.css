@@ -14,8 +14,7 @@ body .text-slate-400 {
 }
 
 .nutrition-page-shell input[type="radio"],
-.nutrition-page-shell input[type="checkbox"],
-.nutrition-chat-consent input[type="checkbox"] {
+.nutrition-page-shell input[type="checkbox"] {
     accent-color: var(--nutrition-green);
 }
 
@@ -87,7 +86,7 @@ body .text-slate-400 {
     position: relative;
     display: flex;
     width: 100%;
-    height: 440px;
+    height: 480px;
     min-height: 320px;
     flex-direction: column;
     overflow: hidden;
@@ -99,9 +98,7 @@ body .text-slate-400 {
 }
 
 .nutrition-chat-widget__header {
-    padding: 1.15rem 1.35rem;
-    border-bottom: 1px solid var(--nutrition-border);
-    background: #fff;
+    padding: 0 0 1rem;
     color: var(--nutrition-ink);
 }
 
@@ -223,31 +220,6 @@ body .text-slate-400 {
     background: var(--nutrition-green);
     content: '';
     animation: nutrition-chat-pulse .8s ease-in-out infinite alternate;
-}
-
-.nutrition-chat-consent {
-    padding: .65rem .9rem;
-    border-top: 1px solid var(--nutrition-border);
-    background: #fff;
-    color: #475569;
-    font-size: .72rem;
-    line-height: 1.5;
-}
-
-.nutrition-chat-consent p {
-    margin: 0 0 .4rem;
-}
-
-.nutrition-chat-consent label {
-    display: flex;
-    align-items: flex-start;
-    gap: .45rem;
-    font-weight: 700;
-}
-
-.nutrition-chat-consent input {
-    flex: 0 0 auto;
-    margin-top: .15rem;
 }
 
 .nutrition-chat-widget__retry {
@@ -470,9 +442,36 @@ body .text-slate-400 {
 
 @media (max-width: 600px) {
     .nutrition-chat-widget__window {
-        height: min(66vh, 460px);
-        min-height: 300px;
+        height: min(72vh, 620px);
+        min-height: 360px;
         border-radius: 1.5rem;
+    }
+
+    .nutrition-chat-widget__messages {
+        padding: 1.1rem;
+    }
+
+    .nutrition-chat-widget__message {
+        max-width: 92%;
+        padding: .9rem 1rem;
+        font-size: .92rem;
+        line-height: 1.65;
+    }
+
+    .nutrition-chat-widget__form {
+        gap: .65rem;
+        padding: .9rem;
+    }
+
+    .nutrition-chat-widget__input {
+        min-height: 52px;
+        padding: .8rem 1rem;
+        font-size: .95rem;
+    }
+
+    .nutrition-chat-widget__send {
+        width: 52px;
+        flex-basis: 52px;
     }
 
     .nutrition-page-shell {

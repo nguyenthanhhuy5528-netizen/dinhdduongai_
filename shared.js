@@ -69,7 +69,7 @@
         return { answer: answer.trim(), conversation_id: payload.conversation_id || '' };
     }
 
-    async function request(query, options) {
+    async function request(query) {
         if (typeof query !== 'string' || !query.trim()) throw new Error('Hãy nhập nội dung cần gửi.');
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -77,10 +77,7 @@
             const response = await fetch('/api/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({
-                    query: query.trim(),
-                    profile: options && options.profile ? options.profile : null
-                }),
+                body: JSON.stringify({ query: query.trim() }),
                 signal: controller.signal
             });
             const raw = await response.text();
@@ -176,7 +173,6 @@
         if (!form) return;
         const input = document.getElementById('nutrition-chat-input');
         const sendButton = document.getElementById('nutrition-chat-send');
-        const consent = document.getElementById('nutrition-chat-profile-consent');
         let busy = false;
         const messages = document.getElementById('nutrition-chat-messages');
         if (messages && !messages.children.length) {
@@ -185,8 +181,6 @@
                 saveConversation();
             }
         }
-
-        if (consent) consent.checked = false;
 
         input.addEventListener('keydown', event => {
             if (event.key !== 'Enter' || event.shiftKey) return;
@@ -203,17 +197,12 @@
             busy = true;
             input.disabled = true;
             sendButton.disabled = true;
-            addMessage(message, 'user', false);
+            const userMessage = addMessage(message, 'user', false);
             const reply = addMessage('Đang trả lời...', 'assistant', false);
             reply.classList.add('nutrition-chat-widget__loading');
 
             try {
-                const profile = consent && consent.checked
-                    ? (typeof window.getNutritionChatContext === 'function'
-                        ? window.getNutritionChatContext()
-                        : window.NutritionStore && window.NutritionStore.readProfile())
-                    : null;
-                const response = await request(message, { profile });
+                const response = await request(message);
                 const answer = response.answer;
                 reply.textContent = answer;
                 reply.classList.remove('nutrition-chat-widget__loading');
@@ -228,6 +217,8 @@
                 retry.className = 'nutrition-chat-widget__retry';
                 retry.textContent = 'Thử lại';
                 retry.addEventListener('click', () => {
+                    userMessage.remove();
+                    reply.remove();
                     input.value = message;
                     if (typeof form.requestSubmit === 'function') form.requestSubmit();
                     else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));

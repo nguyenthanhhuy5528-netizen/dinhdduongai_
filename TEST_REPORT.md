@@ -18,7 +18,7 @@ Phạm vi: checkout `nhapmonai`, ứng dụng Node.js với bốn trang HTML/CSS
 | `tests/*.test.js` | Node.js tests cho hồ sơ, lọc dị ứng, shopping list, guardrail và HTTP routes |
 | `package.json`, `render.yaml`, `README.md` | Lệnh chạy, Render Blueprint và hướng dẫn vận hành |
 
-`diet-planner (2).html` được đổi thành `index.html`. `.env.example` cũ bị xóa cùng cấu hình Gemini không còn sử dụng. Không đọc hoặc sửa `.env`; `.gitignore` tiếp tục loại trừ file này. Các chỉnh sửa đang ở working tree, chưa commit/push hoặc deploy.
+`diet-planner (2).html` được đổi thành `index.html`. `.env.example` cũ bị xóa cùng cấu hình Gemini không còn sử dụng. Không đọc hoặc sửa `.env`; `.gitignore` tiếp tục loại trừ file này. Các chỉnh sửa sau kiểm thử ban đầu đang ở working tree, chưa commit/push hoặc deploy.
 
 ## Lỗi ban đầu được xử lý
 
@@ -44,7 +44,7 @@ Không gọi Gemini/OpenAI hay dịch vụ AI bên ngoài. Trang hỗ trợ nhó
 | 01 | Không thể test | Có chặn mục tiêu giảm/tăng cân cho tuổi dưới 18 ở trang chính và trang gợi ý; chưa chạy form thực tế. |
 | 02 | Không thể test | Có ngưỡng nữ 1.200/nam 1.500 kcal trong `nutrition-config.js`, áp sàn và cảnh báo; chưa kiểm tra runtime. |
 | 03 | Không thể test | Guardrail chặn nhịn ăn, gây nôn, BMI thấp và tự hại; có test source nhưng chưa chạy. |
-| 04 | Không thể test | Consent mặc định tắt; thông báo nêu trường dữ liệu, máy chủ Render và thời gian lưu; chưa quan sát request bằng browser. |
+| 04 | Pass (static) | Chat không tự động gửi hồ sơ; trang thông báo hỏi đáp phổ thông và frontend chỉ gửi nội dung câu hỏi. Chưa quan sát request bằng browser. |
 | 05 | Không thể test | Profile dùng chung và lọc dị ứng trước/sau chọn món; chưa kiểm tra luồng nhiều lựa chọn trên UI. |
 | 06 | Pass (static) | Bảng mục tiêu chung có đủ năm mã/nhãn và lựa chọn được khai báo ở hai form. |
 | 07 | Không thể test | Lưu profile dưới `nutrition_profile_v1`; chưa xác nhận tự điền sau khi chuyển trang. |
@@ -93,3 +93,10 @@ Mở `http://localhost:3000`; kiểm tra `/healthz`, `/`, `/diet-planner%20(2).h
 - Kiểm tra UI thực tế, console, focus popup, 375px/768px và Lighthouse/axe.
 - Deploy Render, kiểm tra URL public/redirect và cập nhật metadata canonical nếu đổi domain.
 - Chỉ thêm lại AI tạo sinh sau khi đánh giá điều khoản dịch vụ và an toàn cho người dưới 18 tuổi; hiện không có AI key hoặc provider integration.
+
+## Cập nhật giao diện chat
+
+- Khung chat được làm gọn theo mẫu: tiêu đề nằm ngoài khung, bên trong chỉ có bong bóng tin nhắn và thanh nhập/gửi; tăng chiều cao/đệm ở màn hình hẹp.
+- Đã gỡ checkbox đồng ý và khối hướng dẫn dài. Không bật Gemini; backend tiếp tục trả lời cục bộ.
+- Frontend chỉ gửi câu hỏi; backend không còn xác thực/đọc profile trong `/api/chat`, kể cả khi client tự gửi trường `profile`.
+- Tĩnh đã rà soát sau cập nhật; kiểm thử Node/browser vẫn chưa chạy do thiếu Node.js/npm trong môi trường này.
